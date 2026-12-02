@@ -109,9 +109,19 @@ const nowAP=()=>new Date().getHours()<12?'오전':'오후';
 const setAP=v=>document.querySelectorAll('input[name=ap]').forEach(r=>r.checked=r.value===v);
 const getAP=()=>document.querySelector('input[name=ap]:checked')?.value||'';
 const apOrd=v=>v==='오전'?0:v==='오후'?1:2;
+const normD=v=>{
+  if(v==null||v==='')return '';
+  if(typeof v==='number'){const d=new Date(Date.UTC(1899,11,30)+v*864e5);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`}
+  v=String(v).trim();let m;
+  if(/T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(v)){const d=new Date(v);if(!isNaN(d))return dstr(d)}
+  if(m=v.match(/^(\d{4})\D+(\d{1,2})\D+(\d{1,2})/))return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  if(m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))return `${m[3]}-${pad(+m[1])}-${pad(+m[2])}`;
+  const d=new Date(v);return isNaN(d)?'':dstr(d);
+};
 const hm=()=>{const d=new Date();return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
 function setSync(t,err){$('syncTxt').textContent=t;$('sync').classList.toggle('err',!!err)}
 function dayLabel(ds){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(ds))return '날짜 확인 필요 — 수정 버튼으로 날짜를 다시 넣어 주세요';
   const t=new Date();const td=dstr(t);t.setDate(t.getDate()+1);const tm=dstr(t);t.setDate(t.getDate()-2);const ys=dstr(t);
   const d=new Date(ds+'T00:00');const base=`${d.getMonth()+1}월 ${d.getDate()}일 (${W[d.getDay()]})`;
   return ds===td?`오늘 · ${base}`:ds===tm?`내일 · ${base}`:ds===ys?`어제 · ${base}`:base;
@@ -119,18 +129,18 @@ function dayLabel(ds){
 function render(){
   const td=todayS();
   const s=[...L].sort((a,b)=>a.dt.localeCompare(b.dt)||apOrd(a.ap)-apOrd(b.ap)||a.id.localeCompare(b.id));
-  const up=s.filter(x=>x.dt>=td),past=s.filter(x=>x.dt<td).reverse();
+  const up=s.filter(x=>!x.dt||x.dt>=td),past=s.filter(x=>x.dt&&x.dt<td).reverse();
   const todayN=s.filter(x=>x.dt===td).length;
   $('sum').textContent=`오늘 면담 ${todayN}건 · 내일 이후 ${up.length-todayN}건`;
   const group=arr=>{const g={};arr.forEach(x=>(g[x.dt]??=[]).push(x));return g};
-  const item=x=>`<li class="${x.dt<td?'past':''} ${x.id===editId?'edit':''}"><div><b>${x.ap?`<span class="ap ${x.ap==='오후'?'pm':''}">${esc(x.ap)}</span>`:''}${esc(x.name)}</b><small>${esc(x.ward)}</small></div><div class="act"><button data-e="${esc(x.id)}">수정</button><button class="del" data-d="${esc(x.id)}">삭제</button></div></li>`;
+  const item=x=>`<li class="${x.dt<td?'past':''} ${x.id===editId?'edit':''}"><div><b>${x.ap?`<span class="ap ${x.ap==='오후'?'pm':''}">${esc(x.ap)}</span>`:''}${esc(x.name)}</b><small>${esc(x.ward)}${x.dt?'':` · 받은 날짜 값: ${esc(x.raw)}`}</small></div><div class="act"><button data-e="${esc(x.id)}">수정</button><button class="del" data-d="${esc(x.id)}">삭제</button></div></li>`;
   const block=g=>Object.entries(g).map(([d,a])=>`<h2 class="${d===td?'today':''}">${esc(dayLabel(d))}</h2><ul>${a.map(item).join('')}</ul>`).join('');
   $('list').innerHTML=(up.length?block(group(up)):'<p class="empty">예정된 면담이 없습니다</p>')+
     (past.length?`<details><summary>지난 면담 ${past.length}건</summary>${block(group(past))}</details>`:'');
 }
 function accept(r){
   if(!r||!r.ok){if(r&&r.error==='pin'){ls.del(PK);pin='';showGate('비밀번호가 맞지 않습니다');}throw new Error(r?r.error:'net')}
-  L=(r.items||[]).map(x=>({...x,dt:String(x.dt).slice(0,10)}));ls.set(CK,JSON.stringify(L));setSync(`${hm()} 동기화됨 · 모든 병동 공통`);render();
+  L=(r.items||[]).map(x=>({...x,id:String(x.id),name:String(x.name??''),ward:String(x.ward??''),ap:String(x.ap??''),raw:x.dt,dt:normD(x.dt)}));ls.set(CK,JSON.stringify(L));setSync(`${hm()} 동기화됨 · 모든 병동 공통`);render();
 }
 async function load(quiet){
   if(!pin||busy)return;
