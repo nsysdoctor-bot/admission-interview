@@ -34,9 +34,8 @@ button{min-height:46px;border-radius:10px;border:1px solid var(--line);backgroun
 h2{font-size:15px;color:var(--mut);margin:22px 4px 8px;font-weight:600}
 h2.today{color:var(--pri)}
 ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-li{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+li{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
 li:first-child{border-top:0}
-li time{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--pri)}
 li b{display:block;font-size:17px}li small{color:var(--mut);font-size:14px}
 li .act{display:flex;gap:4px}
 li .act button{min-height:38px;padding:0 10px;font-size:14px}
@@ -58,7 +57,7 @@ details .btns{margin-top:8px;flex-wrap:wrap}
     <label>환자 이름<input id="name" required placeholder="예: 김○수"></label>
     <div class="row">
       <label>병동<input id="ward" required placeholder="예: 7병동 702호"></label>
-      <label>면담 일시<input id="dt" type="datetime-local" required></label>
+      <label>면담 일자<input id="dt" type="date" required></label>
     </div>
     <div class="btns"><button class="pb" id="save">추가</button><button type="button" id="cancel" hidden>취소</button></div>
   </form>
@@ -84,25 +83,25 @@ let L=[],editId=null;
 try{L=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(L))}catch(e){toast('저장 실패')}};
 const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2000)};
-const nextHour=()=>{const d=new Date();d.setHours(d.getHours()+1,0,0,0);return `${dstr(d)}T${pad(d.getHours())}:00`};
+const todayS=()=>dstr(new Date());
 function dayLabel(ds){
   const t=new Date();const td=dstr(t);t.setDate(t.getDate()+1);const tm=dstr(t);t.setDate(t.getDate()-2);const ys=dstr(t);
   const d=new Date(ds+'T00:00');const base=`${d.getMonth()+1}월 ${d.getDate()}일 (${W[d.getDay()]})`;
   return ds===td?`오늘 · ${base}`:ds===tm?`내일 · ${base}`:ds===ys?`어제 · ${base}`:base;
 }
 function render(){
-  const now=new Date(),nowS=`${dstr(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`,td=dstr(now);
-  const s=[...L].sort((a,b)=>a.dt.localeCompare(b.dt));
-  const up=s.filter(x=>x.dt.slice(0,10)>=td),past=s.filter(x=>x.dt.slice(0,10)<td).reverse();
-  const todayN=s.filter(x=>x.dt.slice(0,10)===td).length;
-  $('sum').textContent=`오늘 면담 ${todayN}건 · 예정 ${up.filter(x=>x.dt>=nowS).length}건`;
-  const group=arr=>{const g={};arr.forEach(x=>(g[x.dt.slice(0,10)]??=[]).push(x));return g};
-  const item=x=>`<li class="${x.dt<nowS?'past':''} ${x.id===editId?'edit':''}"><time>${esc(x.dt.slice(11,16))}</time><div><b>${esc(x.name)}</b><small>${esc(x.ward)}</small></div><div class="act"><button data-e="${esc(x.id)}">수정</button><button class="del" data-d="${esc(x.id)}">삭제</button></div></li>`;
+  const td=todayS();
+  const s=[...L].map(x=>({...x,dt:x.dt.slice(0,10)})).sort((a,b)=>a.dt.localeCompare(b.dt)||a.id.localeCompare(b.id));
+  const up=s.filter(x=>x.dt>=td),past=s.filter(x=>x.dt<td).reverse();
+  const todayN=s.filter(x=>x.dt===td).length;
+  $('sum').textContent=`오늘 면담 ${todayN}건 · 내일 이후 ${up.length-todayN}건`;
+  const group=arr=>{const g={};arr.forEach(x=>(g[x.dt]??=[]).push(x));return g};
+  const item=x=>`<li class="${x.dt<td?'past':''} ${x.id===editId?'edit':''}"><div><b>${esc(x.name)}</b><small>${esc(x.ward)}</small></div><div class="act"><button data-e="${esc(x.id)}">수정</button><button class="del" data-d="${esc(x.id)}">삭제</button></div></li>`;
   const block=(g,cls)=>Object.entries(g).map(([d,a])=>`<h2 class="${d===td?'today':''}">${esc(dayLabel(d))}</h2><ul>${a.map(item).join('')}</ul>`).join('');
   $('list').innerHTML=(up.length?block(group(up)):'<p class="empty">예정된 면담이 없습니다</p>')+
     (past.length?`<details><summary>지난 면담 ${past.length}건</summary>${block(group(past))}</details>`:'');
 }
-function resetForm(){editId=null;$('f').reset();$('dt').value=nextHour();$('save').textContent='추가';$('cancel').hidden=true;render()}
+function resetForm(){editId=null;$('f').reset();$('dt').value=todayS();$('save').textContent='추가';$('cancel').hidden=true;render()}
 $('f').onsubmit=e=>{e.preventDefault();
   const d={name:$('name').value.trim(),ward:$('ward').value.trim(),dt:$('dt').value};
   if(!d.name||!d.ward||!d.dt)return;
@@ -113,7 +112,7 @@ $('f').onsubmit=e=>{e.preventDefault();
 $('cancel').onclick=resetForm;
 $('list').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.e){const x=L.find(y=>y.id===b.dataset.e);editId=x.id;$('name').value=x.name;$('ward').value=x.ward;$('dt').value=x.dt;$('save').textContent='수정 저장';$('cancel').hidden=false;render();scrollTo({top:0,behavior:'smooth'});return}
+  if(b.dataset.e){const x=L.find(y=>y.id===b.dataset.e);editId=x.id;$('name').value=x.name;$('ward').value=x.ward;$('dt').value=x.dt.slice(0,10);$('save').textContent='수정 저장';$('cancel').hidden=false;render();scrollTo({top:0,behavior:'smooth'});return}
   if(b.dataset.d){
     if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='정말?';setTimeout(()=>{b.classList.remove('sure');b.textContent='삭제'},3000);return}
     L=L.filter(x=>x.id!==b.dataset.d);if(editId===b.dataset.d)resetForm();save();render();toast('삭제했습니다')}
@@ -125,7 +124,7 @@ $('bk').onclick=()=>{
 };
 $('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d)||!d.every(x=>x.id&&x.name&&x.dt))throw 0;L=d;save();resetForm();toast('복원했습니다')}catch(_){toast('백업 파일 형식이 아닙니다')}e.target.value=''};
-$('dt').value=nextHour();
+$('dt').value=todayS();
 render();
 setInterval(render,60000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
