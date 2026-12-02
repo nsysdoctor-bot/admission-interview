@@ -10,284 +10,125 @@
 <meta name="theme-color" content="#0b4a45">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>입원 환자 면담 기록</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<title>면담 일정</title>
 <style>
-/* VOICE: clinical, calm, ward-desk tool — few hues, clear hierarchy
-   IDEA: the ward round sheet — patient list on the left, chart-style timeline of 면담 on the right
-   PICTURE: the working tool itself; a today strip of due/overdue 면담 at the top
-   COLOUR and TYPE: white ground, deep teal header field, red only for overdue; IBM Plex Sans KR
-   LAYOUT: header band → today strip → two columns (list / detail), stacking under 860px */
 :root{color-scheme:light dark;
 --bg:light-dark(#f4f6f6,#0f1615);--card:light-dark(#fff,#18211f);--ink:light-dark(#14201e,#e4ecea);
 --mut:light-dark(#5b6b68,#93a5a1);--line:light-dark(#dde4e2,#2a3633);--pri:light-dark(#0b5d57,#5cc2b6);
---priBg:light-dark(#e3f1ef,#163330);--head:light-dark(#0b4a45,#0b2b28);--red:light-dark(#b42318,#ff8a7a);
---redBg:light-dark(#fdecea,#3a1a17);--amb:light-dark(#9a5b00,#f3c069);--ambBg:light-dark(#fff4dc,#33290f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+--priBg:light-dark(#e3f1ef,#163330);--red:light-dark(#b42318,#ff8a7a)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;overflow-x:clip}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
-.pb{background:var(--pri);border-color:var(--pri);color:light-dark(#fff,#0f1615);font-weight:600}
-.ghost{background:transparent}
-.top{background:var(--head);color:#eef7f5;padding:calc(22px + env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) 22px max(4vw,16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between}
-.top h1{margin:0;font-size:clamp(24px,3.2vw,34px);line-height:1.1}
-.top p{margin:4px 0 0;opacity:.8;font-size:14px}
-.top .acts{display:flex;gap:8px;flex-wrap:wrap}
-.top button{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);color:#fff}
-.top .pb{background:#fff;color:#0b4a45;border-color:#fff}
-.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;padding:16px max(4vw,16px) 0}
-.sc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.sc h3{margin:0 0 8px;font-size:14px;color:var(--mut);font-weight:500;display:flex;justify-content:space-between}
-.sc h3 b{font-size:22px;color:var(--ink)}
-.sc ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;max-height:150px;overflow:auto}
-.sc li{font-size:14px;display:flex;gap:8px;justify-content:space-between;cursor:pointer;padding:4px 6px;border-radius:6px}
-.sc li:hover{background:var(--priBg)}
-.wrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;padding:16px max(4vw,16px) calc(40px + env(safe-area-inset-bottom));align-items:start}
-.pane{background:var(--card);border:1px solid var(--line);border-radius:14px}
-.lh{padding:12px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
-input,select,textarea{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px}
-textarea{min-height:110px;resize:vertical;line-height:1.6}
-.seg{display:flex;gap:4px}.seg button{flex:1;padding:0 8px;font-size:14px}
-.seg .on{background:var(--priBg);border-color:var(--pri);color:var(--pri);font-weight:600}
-.pl{list-style:none;margin:0;padding:6px;max-height:70vh;overflow:auto}
-.pl li{padding:10px 12px;border-radius:10px;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center}
-.pl li:hover{background:var(--bg)}.pl li.sel{background:var(--priBg)}
-.room{font-weight:700;color:var(--pri);font-variant-numeric:tabular-nums}
-.pl .dx{grid-column:2/4;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tag{font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--bg);color:var(--mut)}
-.tag.red{background:var(--redBg);color:var(--red)}.tag.amb{background:var(--ambBg);color:var(--amb)}.tag.ok{background:var(--priBg);color:var(--pri)}
-.det{padding:20px clamp(16px,2.4vw,28px)}
-.dh{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start}
-.dh h2{margin:0;font-size:clamp(22px,2.6vw,30px);line-height:1.15}
-.dh .sub{color:var(--mut);font-size:14px;margin-top:4px}
-.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px 18px;margin:18px 0;padding:14px 0;border-block:1px solid var(--line);font-size:14px}
-.info dt{color:var(--mut);font-size:13px}.info dd{margin:0;font-weight:500}
-.tl{list-style:none;margin:16px 0 0;padding:0 0 0 18px;border-left:2px solid var(--line)}
-.tl>li{position:relative;padding:0 0 22px 14px}
-.tl>li::before{content:"";position:absolute;left:-25px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--pri);border:3px solid var(--card)}
-.nh{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
-.nh time{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.nb{background:var(--bg);border-radius:10px;padding:12px 14px;margin-top:8px;font-size:15px;white-space:pre-wrap}
-.nb .k{color:var(--mut);font-size:13px;display:block;margin-top:8px}.nb .k:first-child{margin-top:0}
-.na{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.na button{min-height:36px;font-size:14px;padding:0 12px}
-.empty{color:var(--mut);text-align:center;padding:40px 16px}
-.ov{position:fixed;inset:0;background:rgba(5,20,18,.55);display:none;align-items:start;justify-content:center;padding:calc(4vh + env(safe-area-inset-top)) 12px calc(4vh + env(safe-area-inset-bottom));overflow:auto;z-index:9}
-.ov.open{display:flex}
-.md{background:var(--card);border-radius:16px;width:min(760px,100%);padding:20px clamp(16px,3vw,28px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
-.md h2{margin:0 0 14px;font-size:22px}
-.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
-.fg .full{grid-column:1/-1}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Apple SD Gothic Neo",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+header{background:#0b4a45;color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 18px}
+header h1{margin:0;font-size:26px}
+header p{margin:2px 0 0;font-size:14px;opacity:.8}
+main{max-width:640px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
 label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
-.chk{display:flex;flex-wrap:wrap;gap:6px}
-.chk label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--ink);cursor:pointer;min-height:40px}
-.chk input{width:18px;min-height:18px;margin:0}
-.mf{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+input{width:100%;min-height:46px;font-size:17px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer}
+.pb{background:var(--pri);border-color:var(--pri);color:light-dark(#fff,#0f1615);font-weight:700;font-size:17px}
+.btns{display:flex;gap:8px}.btns .pb{flex:1}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+h2{font-size:15px;color:var(--mut);margin:22px 4px 8px;font-weight:600}
+h2.today{color:var(--pri)}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+li{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li time{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--pri)}
+li b{display:block;font-size:17px}li small{color:var(--mut);font-size:14px}
+li .act{display:flex;gap:4px}
+li .act button{min-height:38px;padding:0 10px;font-size:14px}
+li.past{opacity:.55}
+li.edit{background:var(--priBg)}
+.del.sure{background:var(--red);border-color:var(--red);color:#fff}
+.empty{text-align:center;color:var(--mut);padding:28px 0}
+details{margin-top:28px;color:var(--mut);font-size:14px}
+details summary{cursor:pointer;padding:8px 4px}
+details .btns{margin-top:8px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
-.note{font-size:13px;color:var(--mut);padding:0 max(4vw,16px)}
-@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.pl{max-height:300px}}
-@media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
 <body>
-<header class="top">
-  <div><h1>입원 환자 면담 기록</h1><p>신경외과 병동 · 보호자 면담 일정과 설명 내용을 한곳에서 관리</p></div>
-  <div class="acts"><button id="bBackup">백업 / 복원</button><button class="pb" id="bAddP">+ 환자 등록</button></div>
-</header>
-<section class="strip" id="strip"></section>
-<main class="wrap">
-  <aside class="pane">
-    <div class="lh">
-      <input id="q" placeholder="병실, 이름, 진단 검색" aria-label="환자 검색">
-      <div class="seg" id="seg"><button data-f="in" class="on">재원</button><button data-f="out">퇴원</button><button data-f="all">전체</button></div>
+<header><h1>면담 일정</h1><p id="sum"></p></header>
+<main>
+  <form id="f" autocomplete="off">
+    <label>환자 이름<input id="name" required placeholder="예: 김○수"></label>
+    <div class="row">
+      <label>병동<input id="ward" required placeholder="예: 7병동 702호"></label>
+      <label>면담 일시<input id="dt" type="datetime-local" required></label>
     </div>
-    <ul class="pl" id="plist"></ul>
-  </aside>
-  <section class="pane det" id="detail"></section>
+    <div class="btns"><button class="pb" id="save">추가</button><button type="button" id="cancel" hidden>취소</button></div>
+  </form>
+  <div id="list"></div>
+  <details>
+    <summary>백업 · 복원</summary>
+    <div class="btns">
+      <button type="button" id="bk">백업 파일로 저장</button>
+      <label style="display:flex;align-items:center;gap:6px">복원:<input type="file" id="rs" accept=".json,application/json" style="min-height:0;border:0;padding:0;background:none"></label>
+    </div>
+  </details>
 </main>
-<p class="note"><label style="display:inline-flex;color:var(--pri)">백업 파일로 복원: <input type="file" id="fileIn" accept=".json,application/json" style="min-height:0;border:0;padding:4px"></label></p>
-<p class="note" id="sampleNote">처음 열면 가상의 예시 환자 4명이 들어 있습니다. 데이터는 이 브라우저에만 저장되며 서버로 전송되지 않습니다. 정기적으로 백업해 주세요.</p>
-<div class="ov" id="ov"><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"></div>
-
 <script>
 {
-const KEY='gmh-ns-interview-v1';
-const TYPES=['입원 시 설명','수술 전 설명','시술 전 설명 (TFCA·색전술·혈전제거술)','수술/시술 후 경과','정기 경과 설명','상태 악화 설명','연명의료·DNR 상담','퇴원 설명','전원 설명','기타'];
-const TPL={
-'입원 시 설명':'[진단]\n[현재 상태] 의식: / 신경학적 소견:\n[검사 결과] CT/MRI:\n[치료 계획]\n[예상 입원 기간]\n[악화 가능성 및 대처]',
-'수술 전 설명':'[수술명]\n[수술 목적 및 필요성]\n[수술 방법] 마취 방법: / 예상 소요 시간:\n[대안 치료 및 수술하지 않을 경우 경과]\n[합병증] 출혈, 감염, 신경학적 악화, 경련, 재수술 가능성\n[수혈 가능성]\n[수술 후 예상 경과]',
-'시술 전 설명 (TFCA·색전술·혈전제거술)':'[시술명] TFCA /\n[목적]\n[접근 경로] femoral / radial\n[위험] 천자부 혈종·가성동맥류, 조영제 부작용(알레르기·신기능), 혈관 박리·파열, 뇌경색, 출혈\n[시술 후 안정 및 관찰 사항]',
-'수술/시술 후 경과':'[시행 내용 및 결과]\n[현재 상태] 의식: / 신경학적 소견:\n[수술 후 영상 소견]\n[향후 계획] 중환자실/병실, 배액관, 재활',
-'정기 경과 설명':'[현재 상태]\n[최근 검사 결과]\n[치료 진행 상황]\n[향후 계획]',
-'상태 악화 설명':'[변화 내용 및 시점]\n[원인 추정 및 검사 결과]\n[시행한 처치]\n[향후 치료 방향 및 예후]',
-'연명의료·DNR 상담':'[현재 상태 및 예후]\n[연명의료 항목 설명] 심폐소생술, 인공호흡기, 혈액투석, 항암제 등\n[환자 본인 의사 확인 여부]\n[가족 결정 내용]\n[서식 작성 여부]',
-'퇴원 설명':'[퇴원 시 상태]\n[퇴원 약물]\n[외래 일정]\n[주의 증상 — 즉시 내원] 심한 두통, 반복 구토, 의식 저하, 편마비·언어장애, 경련, 수술 부위 발적·삼출\n[일상생활 주의사항] 운전, 음주, 운동, 샤워',
-'전원 설명':'[전원 사유]\n[전원 병원 및 담당과]\n[이송 방법]\n[전달 자료] 영상 CD, 진료의뢰서, 소견서',
-'기타':''};
-const ATT=['환자 본인','배우자','아들','딸','며느리/사위','부모','형제자매'];
-const CONS=['수술 동의서','시술 동의서','마취 동의서','수혈 동의서','연명의료 서식'];
-const UND=['충분히 이해','부분적으로 이해','재설명 필요'];
-const $=s=>document.querySelector(s);
+const KEY='gmh-interview-simple-v1';
+const $=s=>document.getElementById(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const pad=n=>String(n).padStart(2,'0');
 const dstr=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const today=()=>dstr(new Date());
-const rel=(days,h)=>{const d=new Date();d.setDate(d.getDate()+days);return dstr(d)+(h!=null?`T${pad(h)}:00`:'')};
-const dayDiff=(a,b)=>Math.round((new Date(b.slice(0,10))-new Date(a.slice(0,10)))/864e5);
-const fmt=dt=>dt?dt.replace('T',' '):'';
-
-function sample(){
-  const P=[
-   {id:'p1',room:'702',name:'김○수',regno:'S-0001',age:78,sex:'M',dx:'Lt. chronic SDH',adm:rel(-1),op:rel(1),doctor:'이영섭',guardian:'아들 김○○',gphone:'010-0000-0001',status:'in'},
-   {id:'p2',room:'805',name:'박○희',regno:'S-0002',age:64,sex:'F',dx:'SAH, Acom aneurysm s/p coil embolization',adm:rel(-9),op:rel(-8),doctor:'이영섭',guardian:'남편 최○○',gphone:'010-0000-0002',status:'in'},
-   {id:'p3',room:'701',name:'최○호',regno:'S-0003',age:71,sex:'M',dx:'Acute infarction, Lt. MCA s/p thrombectomy',adm:rel(-4),op:rel(-4),doctor:'이영섭',guardian:'딸 최○○',gphone:'010-0000-0003',status:'in'},
-   {id:'p4',room:'806',name:'정○자',regno:'S-0004',age:82,sex:'F',dx:'Rt. BG ICH, conservative',adm:rel(-2),op:'',doctor:'이영섭',guardian:'며느리 이○○',gphone:'010-0000-0004',status:'in'}];
-  const N=[
-   {id:uid(),pid:'p1',dt:rel(-1,15),type:'입원 시 설명',by:'이영섭',att:['아들'],attEtc:'',content:'[진단] 좌측 만성 경막하혈종\n[현재 상태] 의식 alert, 우측 경도 위약\n[치료 계획] burr hole drainage 예정, MMA embolization 병행 여부 상의\n[예상 입원 기간] 약 7~10일',qa:'수술 후 재발 가능성 문의 → 10~20% 내외, 색전술로 줄일 수 있음 설명',und:'충분히 이해',consent:[],next:rel(0,17),memo:'수술 전날 동의서 면담 예정'},
-   {id:uid(),pid:'p2',dt:rel(-8,22),type:'시술 전 설명 (TFCA·색전술·혈전제거술)',by:'이영섭',att:['배우자','딸'],attEtc:'',content:'[시술명] TFCA 및 coil embolization\n[접근 경로] femoral\n[위험] 재출혈, 혈관 연축, 시술 중 파열, 뇌경색',qa:'',und:'충분히 이해',consent:['시술 동의서','마취 동의서'],next:'',memo:''},
-   {id:uid(),pid:'p2',dt:rel(-5,16),type:'수술/시술 후 경과',by:'이영섭',att:['배우자'],attEtc:'',content:'[시행 내용 및 결과] 완전 색전\n[현재 상태] GCS 15, 신경학적 결손 없음\n[향후 계획] 혈관연축 기간(14일) 관찰',qa:'퇴원 시기 문의 → 연축 기간 지나 판단',und:'충분히 이해',consent:[],next:rel(-1,16),memo:''},
-   {id:uid(),pid:'p3',dt:rel(-4,3),type:'시술 전 설명 (TFCA·색전술·혈전제거술)',by:'이영섭',att:['딸'],attEtc:'',content:'[시술명] 기계적 혈전제거술\n[목적] 좌측 MCA 폐색 재개통\n[위험] 출혈성 변환, 혈관 손상, 재폐색',qa:'',und:'부분적으로 이해',consent:['시술 동의서'],next:rel(-2,14),memo:'아들 도착 후 재설명 요청'}];
-  return {patients:P,notes:N};
+const W=['일','월','화','수','목','금','토'];
+let L=[],editId=null;
+try{L=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(L))}catch(e){toast('저장 실패')}};
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2000)};
+const nextHour=()=>{const d=new Date();d.setHours(d.getHours()+1,0,0,0);return `${dstr(d)}T${pad(d.getHours())}:00`};
+function dayLabel(ds){
+  const t=new Date();const td=dstr(t);t.setDate(t.getDate()+1);const tm=dstr(t);t.setDate(t.getDate()-2);const ys=dstr(t);
+  const d=new Date(ds+'T00:00');const base=`${d.getMonth()+1}월 ${d.getDate()}일 (${W[d.getDay()]})`;
+  return ds===td?`오늘 · ${base}`:ds===tm?`내일 · ${base}`:ds===ys?`어제 · ${base}`:base;
 }
-let S,sel=null,filter='in';
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!S.patients){S=sample()}else{$('#sampleNote').textContent='데이터는 이 브라우저에만 저장되며 서버로 전송되지 않습니다. 정기적으로 백업해 주세요.'}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('저장 실패: 브라우저 저장소를 사용할 수 없습니다')}};
-const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)};
-const notesOf=pid=>S.notes.filter(n=>n.pid===pid).sort((a,b)=>b.dt.localeCompare(a.dt));
-const P=id=>S.patients.find(p=>p.id===id);
-
-function status(p){
-  if(p.status!=='in')return {cls:'',txt:'퇴원'};
-  const ns=notesOf(p.id);
-  const nx=ns.map(n=>n.next).filter(Boolean).sort().pop();
-  if(nx&&nx.slice(0,10)<today()&&!ns.some(n=>n.dt>nx))return {cls:'red',txt:'예정 면담 지남'};
-  if(!ns.length)return {cls:'red',txt:'면담 기록 없음'};
-  const d=dayDiff(ns[0].dt,today());
-  if(p.op&&p.op>=today()&&!ns.some(n=>/수술 전|시술 전/.test(n.type)&&n.dt.slice(0,10)>=p.adm))return {cls:'amb',txt:'수술 전 설명 필요'};
-  if(d>=3)return {cls:'amb',txt:`${d}일째 면담 없음`};
-  return {cls:'ok',txt:d===0?'오늘 면담':`${d}일 전 면담`};
+function render(){
+  const now=new Date(),nowS=`${dstr(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`,td=dstr(now);
+  const s=[...L].sort((a,b)=>a.dt.localeCompare(b.dt));
+  const up=s.filter(x=>x.dt.slice(0,10)>=td),past=s.filter(x=>x.dt.slice(0,10)<td).reverse();
+  const todayN=s.filter(x=>x.dt.slice(0,10)===td).length;
+  $('sum').textContent=`오늘 면담 ${todayN}건 · 예정 ${up.filter(x=>x.dt>=nowS).length}건`;
+  const group=arr=>{const g={};arr.forEach(x=>(g[x.dt.slice(0,10)]??=[]).push(x));return g};
+  const item=x=>`<li class="${x.dt<nowS?'past':''} ${x.id===editId?'edit':''}"><time>${esc(x.dt.slice(11,16))}</time><div><b>${esc(x.name)}</b><small>${esc(x.ward)}</small></div><div class="act"><button data-e="${esc(x.id)}">수정</button><button class="del" data-d="${esc(x.id)}">삭제</button></div></li>`;
+  const block=(g,cls)=>Object.entries(g).map(([d,a])=>`<h2 class="${d===td?'today':''}">${esc(dayLabel(d))}</h2><ul>${a.map(item).join('')}</ul>`).join('');
+  $('list').innerHTML=(up.length?block(group(up)):'<p class="empty">예정된 면담이 없습니다</p>')+
+    (past.length?`<details><summary>지난 면담 ${past.length}건</summary>${block(group(past))}</details>`:'');
 }
-
-function renderStrip(){
-  const t=today(),inP=S.patients.filter(p=>p.status==='in');
-  const due=[];
-  S.notes.forEach(n=>{if(n.next&&n.next.slice(0,10)===t){const p=P(n.pid);if(p&&p.status==='in')due.push({p,at:n.next.slice(11)||'시간 미정'})}});
-  const need=inP.map(p=>({p,s:status(p)})).filter(x=>x.s.cls==='red'||x.s.cls==='amb');
-  const li=(p,r)=>`<li data-p="${esc(p.id)}"><span><b>${esc(p.room)}</b> ${esc(p.name)}</span><span class="tag">${esc(r)}</span></li>`;
-  $('#strip').innerHTML=
-   `<div class="sc"><h3>오늘 예정된 면담 <b>${due.length}</b></h3><ul>${due.map(x=>li(x.p,x.at)).join('')||'<li>예정 없음</li>'}</ul></div>`+
-   `<div class="sc"><h3>면담 확인 필요 <b>${need.length}</b></h3><ul>${need.map(x=>li(x.p,x.s.txt)).join('')||'<li>모두 최근 면담 완료</li>'}</ul></div>`+
-   `<div class="sc"><h3>재원 환자 <b>${inP.length}</b></h3><ul><li>오늘 기록된 면담 ${S.notes.filter(n=>n.dt.slice(0,10)===t).length}건</li><li>이번 주 수술·시술 예정 ${inP.filter(p=>p.op&&p.op>=t&&dayDiff(t,p.op)<=7).length}명</li></ul></div>`;
-}
-function renderList(){
-  const q=$('#q').value.trim().toLowerCase();
-  const ps=S.patients.filter(p=>filter==='all'||p.status===filter)
-    .filter(p=>!q||[p.room,p.name,p.dx,p.regno].join(' ').toLowerCase().includes(q))
-    .sort((a,b)=>a.room.localeCompare(b.room,'ko',{numeric:true}));
-  $('#plist').innerHTML=ps.map(p=>{const s=status(p);return `<li data-p="${esc(p.id)}" class="${p.id===sel?'sel':''}"><span class="room">${esc(p.room)}</span><span><b>${esc(p.name)}</b> <small>${esc(p.sex)}/${esc(p.age)}</small></span><span class="tag ${s.cls}">${esc(s.txt)}</span><span class="dx">${esc(p.dx)}</span></li>`}).join('')||'<li class="empty">해당 환자가 없습니다</li>';
-}
-function renderDetail(){
-  const p=P(sel);
-  if(!p){$('#detail').innerHTML='<div class="empty">왼쪽 목록에서 환자를 선택하세요.</div>';return}
-  const ns=notesOf(p.id),hd=dayDiff(p.adm,today())+1;
-  $('#detail').innerHTML=`<div class="dh"><div><h2>${esc(p.room)}호 ${esc(p.name)} <small style="font-size:16px;color:var(--mut)">${esc(p.sex)}/${esc(p.age)}</small></h2><div class="sub">${esc(p.dx)}</div></div>
-   <div class="na"><button class="pb" data-a="newN">+ 면담 기록</button><button data-a="editP">환자 정보</button><button data-a="toggle">${p.status==='in'?'퇴원 처리':'재원으로'}</button></div></div>
-   <dl class="info"><div><dt>등록번호</dt><dd>${esc(p.regno)||'—'}</dd></div><div><dt>입원일</dt><dd>${esc(p.adm)} (HD #${hd})</dd></div>
-   <div><dt>수술·시술일</dt><dd>${p.op?esc(p.op)+(p.op>=p.adm?` (POD #${dayDiff(p.op,today())})`:''):'—'}</dd></div><div><dt>주치의</dt><dd>${esc(p.doctor)||'—'}</dd></div>
-   <div><dt>주 보호자</dt><dd>${esc(p.guardian)||'—'}</dd></div><div><dt>연락처</dt><dd>${esc(p.gphone)||'—'}</dd></div></dl>
-   <h3 style="margin:0">면담 기록 <small style="color:var(--mut);font-weight:400">${ns.length}건</small></h3>
-   ${ns.length?`<ul class="tl">${ns.map(n=>`<li><div class="nh"><time>${esc(fmt(n.dt))}</time><b>${esc(n.type)}</b><span class="tag">${esc(n.by)}</span>${n.und?`<span class="tag ${n.und==='충분히 이해'?'ok':'amb'}">${esc(n.und)}</span>`:''}</div>
-     <div class="nb"><span class="k">참석자</span>${esc([...n.att,n.attEtc].filter(Boolean).join(', ')||'—')}${n.content?`<span class="k">설명 내용</span>${esc(n.content)}`:''}${n.qa?`<span class="k">보호자 질문 · 요청</span>${esc(n.qa)}`:''}${n.consent.length?`<span class="k">동의서</span>${esc(n.consent.join(', '))}`:''}${n.next?`<span class="k">다음 면담</span>${esc(fmt(n.next))}`:''}${n.memo?`<span class="k">메모</span>${esc(n.memo)}`:''}</div>
-     <div class="na"><button data-a="copy" data-n="${esc(n.id)}">EMR용 복사</button><button data-a="editN" data-n="${esc(n.id)}">수정</button><button class="ghost" data-a="delN" data-n="${esc(n.id)}">삭제</button></div></li>`).join('')}</ul>`:'<div class="empty">아직 면담 기록이 없습니다. 입원 시 설명부터 기록해 보세요.</div>'}`;
-}
-const render=()=>{renderStrip();renderList();renderDetail()};
-
-function emr(n){const p=P(n.pid);return [`[면담기록] ${fmt(n.dt)} / ${n.type}`,`환자: ${p.room}호 ${p.name} (${p.sex}/${p.age}) ${p.dx}`,`면담자: ${n.by}`,`참석자: ${[...n.att,n.attEtc].filter(Boolean).join(', ')}`,'',n.content,n.qa?`\n보호자 질문/요청:\n${n.qa}`:'',n.und?`\n이해도: ${n.und}`:'',n.consent.length?`동의서: ${n.consent.join(', ')}`:'',n.next?`다음 면담 예정: ${fmt(n.next)}`:''].filter(x=>x!=='').join('\n')}
-async function copy(txt){try{await navigator.clipboard.writeText(txt);toast('복사했습니다. EMR에 붙여넣으세요')}catch(e){openText('복사할 내용',txt)}}
-
-const ov=$('#ov'),md=$('#md');
-const close=()=>{ov.classList.remove('open');md.innerHTML=''};
-ov.addEventListener('click',e=>{if(e.target===ov)close()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-function openText(title,txt,importMode){
-  md.innerHTML=`<h2>${esc(title)}</h2><textarea id="tx" style="min-height:260px;font-size:13px">${esc(txt)}</textarea>
-  <div class="mf">${importMode?'<button data-m="imp">붙여넣은 내용으로 복원</button><button data-m="file">파일로 저장</button>':''}<button data-m="x">닫기</button>${importMode?'<button class="pb" data-m="cp">전체 복사</button>':''}</div>`;
-  ov.classList.add('open');$('#tx').select();
-}
-function confirmBox(msg,fn){md.innerHTML=`<h2>확인</h2><p>${esc(msg)}</p><div class="mf"><button data-m="x">취소</button><button class="pb" data-m="ok" style="background:var(--red);border-color:var(--red)">삭제</button></div>`;md._ok=fn;ov.classList.add('open')}
-function patientForm(p){
-  p=p||{id:'',room:'',name:'',regno:'',age:'',sex:'M',dx:'',adm:today(),op:'',doctor:'이영섭',guardian:'',gphone:'',status:'in'};
-  const f=(k,l,t='text',x='')=>`<label ${x}>${l}<input name="${k}" type="${t}" value="${esc(p[k])}"></label>`;
-  md.innerHTML=`<h2>${p.id?'환자 정보 수정':'환자 등록'}</h2><form id="pf" class="fg">${f('room','병실')}${f('name','이름')}${f('regno','등록번호')}${f('age','나이','number')}
-   <label>성별<select name="sex"><option ${p.sex==='M'?'selected':''}>M</option><option ${p.sex==='F'?'selected':''}>F</option></select></label>
-   ${f('dx','진단명','text','class="full"')}${f('adm','입원일','date')}${f('op','수술·시술(예정)일','date')}${f('doctor','주치의')}${f('guardian','주 보호자 (관계 이름)')}${f('gphone','보호자 연락처','tel')}
-   <div class="mf full">${p.id?'<button type="button" class="ghost" data-m="delP" style="margin-right:auto;color:var(--red)">환자 삭제</button>':''}<button type="button" data-m="x">취소</button><button class="pb">저장</button></div></form>`;
-  ov.classList.add('open');
-  $('#pf').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
-    if(!d.room||!d.name){toast('병실과 이름은 꼭 입력해 주세요');return}
-    if(p.id)Object.assign(P(p.id),d);else{d.id=uid();d.status='in';S.patients.push(d);sel=d.id}
-    save();close();render();toast('저장했습니다')};
-  md._pid=p.id;
-}
-function noteForm(pid,n){
-  const now=new Date();
-  n=n||{id:'',pid,dt:`${today()}T${pad(now.getHours())}:${pad(now.getMinutes())}`,type:notesOf(pid).length?'정기 경과 설명':'입원 시 설명',by:P(pid).doctor||'',att:[],attEtc:'',content:'',qa:'',und:'충분히 이해',consent:[],next:'',memo:''};
-  if(!n.id&&!n.content)n.content=TPL[n.type];
-  const ck=(name,arr,vals)=>`<div class="chk">${arr.map(v=>`<label><input type="checkbox" name="${name}" value="${esc(v)}" ${vals.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div>`;
-  md.innerHTML=`<h2>${n.id?'면담 기록 수정':'면담 기록'} — ${esc(P(pid).room)}호 ${esc(P(pid).name)}</h2><form id="nf" class="fg">
-   <label>면담 일시<input type="datetime-local" name="dt" value="${esc(n.dt)}" required></label>
-   <label>면담 유형<select name="type" id="ty">${TYPES.map(t=>`<option ${t===n.type?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
-   <label>면담자<input name="by" value="${esc(n.by)}"></label>
-   <div class="full"><label>참석자</label>${ck('att',ATT,n.att)}<input name="attEtc" placeholder="기타 참석자 (예: 간병인, 손자)" value="${esc(n.attEtc)}" style="margin-top:6px"></div>
-   <label class="full">설명 내용 <button type="button" id="tpl" style="justify-self:start;min-height:34px;font-size:13px">유형별 서식 다시 넣기</button><textarea name="content" id="ct" style="min-height:200px">${esc(n.content)}</textarea></label>
-   <label class="full">보호자 질문 · 요청사항<textarea name="qa" style="min-height:70px">${esc(n.qa)}</textarea></label>
-   <div class="full"><label>이해도</label><div class="chk">${UND.map(u=>`<label><input type="radio" name="und" value="${esc(u)}" ${u===n.und?'checked':''}>${esc(u)}</label>`).join('')}</div></div>
-   <div class="full"><label>받은 동의서</label>${ck('consent',CONS,n.consent)}</div>
-   <label>다음 면담 예정<input type="datetime-local" name="next" value="${esc(n.next)}"></label>
-   <label>메모<input name="memo" value="${esc(n.memo)}"></label>
-   <div class="mf full"><button type="button" data-m="x">취소</button><button class="pb">저장</button></div></form>`;
-  ov.classList.add('open');
-  $('#ty').onchange=e=>{const c=$('#ct');if(!c.value.trim()||Object.values(TPL).includes(c.value))c.value=TPL[e.target.value]};
-  $('#tpl').onclick=()=>{const c=$('#ct'),t=TPL[$('#ty').value];c.value=c.value.trim()?c.value+'\n\n'+t:t};
-  $('#nf').onsubmit=e=>{e.preventDefault();const fd=new FormData(e.target);
-    const d={pid,dt:fd.get('dt'),type:fd.get('type'),by:fd.get('by'),att:fd.getAll('att'),attEtc:fd.get('attEtc'),content:fd.get('content'),qa:fd.get('qa'),und:fd.get('und')||'',consent:fd.getAll('consent'),next:fd.get('next'),memo:fd.get('memo')};
-    if(n.id)Object.assign(S.notes.find(x=>x.id===n.id),d);else S.notes.push({id:uid(),...d});
-    save();close();render();toast('면담 기록을 저장했습니다')};
-}
-md.addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;
-  if(m==='x')close();
-  if(m==='ok'){md._ok();close()}
-  if(m==='cp')copy($('#tx').value);
-  if(m==='file'){const name=`면담기록_백업_${today()}.json`;const blob=new Blob([JSON.stringify(S)],{type:'application/json'});const file=new File([blob],name,{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(()=>{})}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}}
-  if(m==='delP'){const id=md._pid;confirmBox('이 환자와 모든 면담 기록을 삭제할까요? 되돌릴 수 없습니다.',()=>{S.patients=S.patients.filter(p=>p.id!==id);S.notes=S.notes.filter(n=>n.pid!==id);sel=null;save();render()})}
-  if(m==='imp'){try{const d=JSON.parse($('#tx').value);if(!Array.isArray(d.patients)||!Array.isArray(d.notes))throw 0;S=d;sel=null;save();close();render();toast('복원했습니다')}catch(_){toast('형식이 올바르지 않습니다')}}
-});
-document.addEventListener('click',e=>{
-  const li=e.target.closest('[data-p]');if(li&&!ov.contains(li)){sel=li.dataset.p;const p=P(sel);if(p&&filter!=='all'&&p.status!==filter){filter='all';syncSeg()}render();if(innerWidth<860)$('#detail').scrollIntoView({behavior:'smooth'});return}
-  const b=e.target.closest('#detail [data-a]');if(!b)return;const a=b.dataset.a,nid=b.dataset.n;
-  if(a==='newN')noteForm(sel);
-  if(a==='editP')patientForm(P(sel));
-  if(a==='toggle'){const p=P(sel);p.status=p.status==='in'?'out':'in';save();render();toast(p.status==='out'?'퇴원 처리했습니다':'재원으로 변경했습니다')}
-  if(a==='copy')copy(emr(S.notes.find(n=>n.id===nid)));
-  if(a==='editN')noteForm(sel,S.notes.find(n=>n.id===nid));
-  if(a==='delN')confirmBox('이 면담 기록을 삭제할까요?',()=>{S.notes=S.notes.filter(n=>n.id!==nid);save();render()});
-});
-const syncSeg=()=>document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.f===filter));
-$('#seg').onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;syncSeg();renderList()};
-$('#q').oninput=renderList;
-$('#bAddP').onclick=()=>patientForm();
-$('#bBackup').onclick=()=>openText('백업 / 복원 — 내용을 복사해 보관하고, 복원할 때는 백업 내용을 붙여넣으세요',JSON.stringify(S),true);
-$('#fileIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.patients)||!Array.isArray(d.notes))throw 0;S=d;sel=null;save();render();toast('백업 파일로 복원했습니다')}catch(_){toast('백업 파일 형식이 올바르지 않습니다')}e.target.value=''};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-sel=S.patients.find(p=>p.status==='in')?.id||null;
+function resetForm(){editId=null;$('f').reset();$('dt').value=nextHour();$('save').textContent='추가';$('cancel').hidden=true;render()}
+$('f').onsubmit=e=>{e.preventDefault();
+  const d={name:$('name').value.trim(),ward:$('ward').value.trim(),dt:$('dt').value};
+  if(!d.name||!d.ward||!d.dt)return;
+  if(editId){Object.assign(L.find(x=>x.id===editId),d);toast('수정했습니다')}
+  else{L.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...d});toast('추가했습니다')}
+  save();const ward=d.ward;resetForm();$('ward').value=ward;$('name').focus();
+};
+$('cancel').onclick=resetForm;
+$('list').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.e){const x=L.find(y=>y.id===b.dataset.e);editId=x.id;$('name').value=x.name;$('ward').value=x.ward;$('dt').value=x.dt;$('save').textContent='수정 저장';$('cancel').hidden=false;render();scrollTo({top:0,behavior:'smooth'});return}
+  if(b.dataset.d){
+    if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='정말?';setTimeout(()=>{b.classList.remove('sure');b.textContent='삭제'},3000);return}
+    L=L.filter(x=>x.id!==b.dataset.d);if(editId===b.dataset.d)resetForm();save();render();toast('삭제했습니다')}
+};
+$('bk').onclick=()=>{
+  const name=`면담일정_백업_${dstr(new Date())}.json`,blob=new Blob([JSON.stringify(L)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:name}).catch(()=>{});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+};
+$('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!Array.isArray(d)||!d.every(x=>x.id&&x.name&&x.dt))throw 0;L=d;save();resetForm();toast('복원했습니다')}catch(_){toast('백업 파일 형식이 아닙니다')}e.target.value=''};
+$('dt').value=nextHour();
 render();
+setInterval(render,60000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
