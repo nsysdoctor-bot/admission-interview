@@ -55,11 +55,24 @@ details summary{cursor:pointer;padding:8px 4px}
 details .btns{margin-top:8px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+
+.sync{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 4px 0;font-size:13px;color:var(--mut)}
+.sync button{min-height:36px;font-size:14px;padding:0 12px}
+.sync.err{color:var(--red)}
+.gate{max-width:420px;margin:12vh auto 0;padding:0 16px}
+.gate form{gap:12px}.gate p{color:var(--mut);font-size:14px;margin:0}
 </style>
 </head>
 <body>
 <header><h1>신경외과 이영섭 과장 면담 일정</h1><p id="sum"></p></header>
-<main>
+<div class="gate" id="gate" hidden>
+  <form id="pf">
+    <label>병동 공용 비밀번호(PIN)<input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+    <p>처음 한 번만 입력하면 이 기기에서 계속 유지됩니다.</p>
+    <button class="pb">확인</button>
+  </form>
+</div>
+<main id="app" hidden>
   <form id="f" autocomplete="off">
     <label>환자 이름<input id="name" required placeholder="예: 김○수"></label>
     <div class="row">
@@ -69,33 +82,35 @@ details .btns{margin-top:8px;flex-wrap:wrap}
     <div class="seg" role="radiogroup" aria-label="오전 오후"><label><input type="radio" name="ap" value="오전">오전</label><label><input type="radio" name="ap" value="오후">오후</label></div>
     <div class="btns"><button class="pb" id="save">추가</button><button type="button" id="cancel" hidden>취소</button></div>
   </form>
+  <div class="sync" id="sync"><span id="syncTxt">불러오는 중…</span><button type="button" id="reload">새로고침</button></div>
   <div id="list"></div>
   <details>
-    <summary>백업 · 복원</summary>
-    <div class="btns">
-      <button type="button" id="bk">백업 파일로 저장</button>
-      <label style="display:flex;align-items:center;gap:6px">복원:<input type="file" id="rs" accept=".json,application/json" style="min-height:0;border:0;padding:0;background:none"></label>
-    </div>
+    <summary>설정</summary>
+    <div class="btns"><button type="button" id="logout">이 기기에서 PIN 지우기</button></div>
   </details>
 </main>
 <div class="toast" id="toast"></div>
 <script>
 {
-const KEY='gmh-interview-simple-v1';
+// ▼ 구글 Apps Script 웹 앱 주소
+const API='https://script.google.com/macros/s/AKfycbyBzztvStMabjBSjJqNZgOBaQnU30XgpoQ1Z-VhVLyr5BBMDd0k0cqZVnbfGfQl4xe6/exec';
+const CK='gmh-interview-cache-v2',PK='gmh-interview-pin';
 const $=s=>document.getElementById(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const dstr=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const W=['일','월','화','수','목','금','토'];
-let L=[],editId=null;
-try{L=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(L))}catch(e){toast('저장 실패')}};
-const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2000)};
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let L=[],editId=null,pin=ls.get(PK)||'',busy=false;
+try{L=JSON.parse(ls.get(CK))||[]}catch(e){}
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2200)};
 const todayS=()=>dstr(new Date());
 const nowAP=()=>new Date().getHours()<12?'오전':'오후';
 const setAP=v=>document.querySelectorAll('input[name=ap]').forEach(r=>r.checked=r.value===v);
 const getAP=()=>document.querySelector('input[name=ap]:checked')?.value||'';
 const apOrd=v=>v==='오전'?0:v==='오후'?1:2;
+const hm=()=>{const d=new Date();return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
+function setSync(t,err){$('syncTxt').textContent=t;$('sync').classList.toggle('err',!!err)}
 function dayLabel(ds){
   const t=new Date();const td=dstr(t);t.setDate(t.getDate()+1);const tm=dstr(t);t.setDate(t.getDate()-2);const ys=dstr(t);
   const d=new Date(ds+'T00:00');const base=`${d.getMonth()+1}월 ${d.getDate()}일 (${W[d.getDay()]})`;
@@ -103,43 +118,65 @@ function dayLabel(ds){
 }
 function render(){
   const td=todayS();
-  const s=[...L].map(x=>({...x,dt:x.dt.slice(0,10)})).sort((a,b)=>a.dt.localeCompare(b.dt)||apOrd(a.ap)-apOrd(b.ap)||a.id.localeCompare(b.id));
+  const s=[...L].sort((a,b)=>a.dt.localeCompare(b.dt)||apOrd(a.ap)-apOrd(b.ap)||a.id.localeCompare(b.id));
   const up=s.filter(x=>x.dt>=td),past=s.filter(x=>x.dt<td).reverse();
   const todayN=s.filter(x=>x.dt===td).length;
   $('sum').textContent=`오늘 면담 ${todayN}건 · 내일 이후 ${up.length-todayN}건`;
   const group=arr=>{const g={};arr.forEach(x=>(g[x.dt]??=[]).push(x));return g};
   const item=x=>`<li class="${x.dt<td?'past':''} ${x.id===editId?'edit':''}"><div><b>${x.ap?`<span class="ap ${x.ap==='오후'?'pm':''}">${esc(x.ap)}</span>`:''}${esc(x.name)}</b><small>${esc(x.ward)}</small></div><div class="act"><button data-e="${esc(x.id)}">수정</button><button class="del" data-d="${esc(x.id)}">삭제</button></div></li>`;
-  const block=(g,cls)=>Object.entries(g).map(([d,a])=>`<h2 class="${d===td?'today':''}">${esc(dayLabel(d))}</h2><ul>${a.map(item).join('')}</ul>`).join('');
+  const block=g=>Object.entries(g).map(([d,a])=>`<h2 class="${d===td?'today':''}">${esc(dayLabel(d))}</h2><ul>${a.map(item).join('')}</ul>`).join('');
   $('list').innerHTML=(up.length?block(group(up)):'<p class="empty">예정된 면담이 없습니다</p>')+
     (past.length?`<details><summary>지난 면담 ${past.length}건</summary>${block(group(past))}</details>`:'');
 }
+function accept(r){
+  if(!r||!r.ok){if(r&&r.error==='pin'){ls.del(PK);pin='';showGate('비밀번호가 맞지 않습니다');}throw new Error(r?r.error:'net')}
+  L=(r.items||[]).map(x=>({...x,dt:String(x.dt).slice(0,10)}));ls.set(CK,JSON.stringify(L));setSync(`${hm()} 동기화됨 · 모든 병동 공통`);render();
+}
+async function load(quiet){
+  if(!pin||busy)return;
+  if(!quiet)setSync('불러오는 중…');
+  try{const r=await fetch(`${API}?pin=${encodeURIComponent(pin)}&t=${Date.now()}`);accept(await r.json())}
+  catch(e){if(pin)setSync('연결 안 됨 · 마지막으로 받은 목록을 보여 주는 중',true)}
+}
+async function send(action,item){
+  busy=true;setSync('저장 중…');
+  try{const r=await fetch(API,{method:'POST',body:JSON.stringify({pin,action,item})});busy=false;accept(await r.json());return true}
+  catch(e){busy=false;toast('저장하지 못했습니다. 인터넷 연결을 확인해 주세요');setSync('저장 실패 · 다시 시도해 주세요',true);load(true);return false}
+}
 function resetForm(){editId=null;$('f').reset();$('dt').value=todayS();setAP(nowAP());$('save').textContent='추가';$('cancel').hidden=true;render()}
-$('f').onsubmit=e=>{e.preventDefault();
+$('f').onsubmit=async e=>{e.preventDefault();
   const d={name:$('name').value.trim(),ward:$('ward').value.trim(),dt:$('dt').value,ap:getAP()};
   if(!d.name||!d.ward||!d.dt)return;
   if(!d.ap){toast('오전/오후를 골라 주세요');return}
-  if(editId){Object.assign(L.find(x=>x.id===editId),d);toast('수정했습니다')}
-  else{L.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...d});toast('추가했습니다')}
-  save();const ward=d.ward,dt=d.dt,ap=d.ap;resetForm();$('ward').value=ward;$('dt').value=dt;setAP(ap);$('name').focus();
+  $('save').disabled=true;
+  let ok;
+  if(editId){const id=editId;Object.assign(L.find(x=>x.id===id)||{},d);render();ok=await send('update',{id,...d});if(ok)toast('수정했습니다')}
+  else{const x={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...d};L.push(x);render();ok=await send('add',x);if(ok)toast('추가했습니다')}
+  $('save').disabled=false;
+  if(ok){resetForm();$('ward').value=d.ward;$('dt').value=d.dt;setAP(d.ap);$('name').focus()}
 };
 $('cancel').onclick=resetForm;
-$('list').onclick=e=>{
+$('list').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.e){const x=L.find(y=>y.id===b.dataset.e);editId=x.id;$('name').value=x.name;$('ward').value=x.ward;$('dt').value=x.dt.slice(0,10);setAP(x.ap||'');$('save').textContent='수정 저장';$('cancel').hidden=false;render();scrollTo({top:0,behavior:'smooth'});return}
+  if(b.dataset.e){const x=L.find(y=>y.id===b.dataset.e);if(!x)return;editId=x.id;$('name').value=x.name;$('ward').value=x.ward;$('dt').value=x.dt;setAP(x.ap||'');$('save').textContent='수정 저장';$('cancel').hidden=false;render();scrollTo({top:0,behavior:'smooth'});return}
   if(b.dataset.d){
     if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='정말?';setTimeout(()=>{b.classList.remove('sure');b.textContent='삭제'},3000);return}
-    L=L.filter(x=>x.id!==b.dataset.d);if(editId===b.dataset.d)resetForm();save();render();toast('삭제했습니다')}
+    const id=b.dataset.d;L=L.filter(x=>x.id!==id);if(editId===id)resetForm();render();if(await send('delete',{id}))toast('삭제했습니다')}
 };
-$('bk').onclick=()=>{
-  const name=`면담일정_백업_${dstr(new Date())}.json`,blob=new Blob([JSON.stringify(L)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
-  if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:name}).catch(()=>{});
-  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+$('reload').onclick=()=>load();
+$('logout').onclick=()=>{ls.del(PK);pin='';showGate()};
+function showGate(msg){$('app').hidden=true;$('gate').hidden=false;$('sum').textContent=msg||'비밀번호를 입력해 주세요';$('pin').value='';$('pin').focus()}
+function showApp(){$('gate').hidden=true;$('app').hidden=false;render();load()}
+$('pf').onsubmit=async e=>{e.preventDefault();pin=$('pin').value.trim();if(!pin)return;
+  $('sum').textContent='확인 중…';
+  try{const r=await(await fetch(`${API}?pin=${encodeURIComponent(pin)}&t=${Date.now()}`)).json();
+    if(r.ok){ls.set(PK,pin);$('gate').hidden=true;$('app').hidden=false;accept(r)}else{pin='';showGate('비밀번호가 맞지 않습니다')}}
+  catch(_){pin='';showGate('서버에 연결하지 못했습니다. 인터넷을 확인해 주세요')}
 };
-$('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!Array.isArray(d)||!d.every(x=>x.id&&x.name&&x.dt))throw 0;L=d;save();resetForm();toast('복원했습니다')}catch(_){toast('백업 파일 형식이 아닙니다')}e.target.value=''};
 $('dt').value=todayS();setAP(nowAP());
-render();
-setInterval(render,60000);
+if(pin)showApp();else showGate();
+setInterval(()=>{if(!document.hidden&&!editId)load(true)},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load(true)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
