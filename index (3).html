@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="면담기록">
+<meta name="theme-color" content="#0b4a45">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>면담 일정</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f6,#0f1615);--card:light-dark(#fff,#18211f);--ink:light-dark(#14201e,#e4ecea);
+--mut:light-dark(#5b6b68,#93a5a1);--line:light-dark(#dde4e2,#2a3633);--pri:light-dark(#0b5d57,#5cc2b6);
+--priBg:light-dark(#e3f1ef,#163330);--red:light-dark(#b42318,#ff8a7a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Apple SD Gothic Neo",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+header{background:#0b4a45;color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 18px}
+header h1{margin:0;font-size:26px}
+header p{margin:2px 0 0;font-size:14px;opacity:.8}
+main{max-width:640px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+input{width:100%;min-height:46px;font-size:17px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer}
+.pb{background:var(--pri);border-color:var(--pri);color:light-dark(#fff,#0f1615);font-weight:700;font-size:17px}
+.btns{display:flex;gap:8px}.btns .pb{flex:1}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+h2{font-size:15px;color:var(--mut);margin:22px 4px 8px;font-weight:600}
+h2.today{color:var(--pri)}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+li{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li b{display:block;font-size:17px}li small{color:var(--mut);font-size:14px}
+li .act{display:flex;gap:4px}
+li .act button{min-height:38px;padding:0 10px;font-size:14px}
+li.past{opacity:.55}
+li.edit{background:var(--priBg)}
+.del.sure{background:var(--red);border-color:var(--red);color:#fff}
+.empty{text-align:center;color:var(--mut);padding:28px 0}
+details{margin-top:28px;color:var(--mut);font-size:14px}
+details summary{cursor:pointer;padding:8px 4px}
+details .btns{margin-top:8px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header><h1>면담 일정</h1><p id="sum"></p></header>
+<main>
+  <form id="f" autocomplete="off">
+    <label>환자 이름<input id="name" required placeholder="예: 김○수"></label>
+    <div class="row">
+      <label>병동<input id="ward" required placeholder="예: 7병동 702호"></label>
+      <label>면담 일자<input id="dt" type="date" required></label>
+    </div>
+    <div class="btns"><button class="pb" id="save">추가</button><button type="button" id="cancel" hidden>취소</button></div>
+  </form>
+  <div id="list"></div>
+  <details>
+    <summary>백업 · 복원</summary>
+    <div class="btns">
+      <button type="button" id="bk">백업 파일로 저장</button>
+      <label style="display:flex;align-items:center;gap:6px">복원:<input type="file" id="rs" accept=".json,application/json" style="min-height:0;border:0;padding:0;background:none"></label>
+    </div>
+  </details>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+{
+const KEY='gmh-interview-simple-v1';
+const $=s=>document.getElementById(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const W=['일','월','화','수','목','금','토'];
+let L=[],editId=null;
+try{L=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(L))}catch(e){toast('저장 실패')}};
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2000)};
+const todayS=()=>dstr(new Date());
+function dayLabel(ds){
+  const t=new Date();const td=dstr(t);t.setDate(t.getDate()+1);const tm=dstr(t);t.setDate(t.getDate()-2);const ys=dstr(t);
+  const d=new Date(ds+'T00:00');const base=`${d.getMonth()+1}월 ${d.getDate()}일 (${W[d.getDay()]})`;
+  return ds===td?`오늘 · ${base}`:ds===tm?`내일 · ${base}`:ds===ys?`어제 · ${base}`:base;
+}
+function render(){
+  const td=todayS();
+  const s=[...L].map(x=>({...x,dt:x.dt.slice(0,10)})).sort((a,b)=>a.dt.localeCompare(b.dt)||a.id.localeCompare(b.id));
+  const up=s.filter(x=>x.dt>=td),past=s.filter(x=>x.dt<td).reverse();
+  const todayN=s.filter(x=>x.dt===td).length;
+  $('sum').textContent=`오늘 면담 ${todayN}건 · 내일 이후 ${up.length-todayN}건`;
+  const group=arr=>{const g={};arr.forEach(x=>(g[x.dt]??=[]).push(x));return g};
+  const item=x=>`<li class="${x.dt<td?'past':''} ${x.id===editId?'edit':''}"><div><b>${esc(x.name)}</b><small>${esc(x.ward)}</small></div><div class="act"><button data-e="${esc(x.id)}">수정</button><button class="del" data-d="${esc(x.id)}">삭제</button></div></li>`;
+  const block=(g,cls)=>Object.entries(g).map(([d,a])=>`<h2 class="${d===td?'today':''}">${esc(dayLabel(d))}</h2><ul>${a.map(item).join('')}</ul>`).join('');
+  $('list').innerHTML=(up.length?block(group(up)):'<p class="empty">예정된 면담이 없습니다</p>')+
+    (past.length?`<details><summary>지난 면담 ${past.length}건</summary>${block(group(past))}</details>`:'');
+}
+function resetForm(){editId=null;$('f').reset();$('dt').value=todayS();$('save').textContent='추가';$('cancel').hidden=true;render()}
+$('f').onsubmit=e=>{e.preventDefault();
+  const d={name:$('name').value.trim(),ward:$('ward').value.trim(),dt:$('dt').value};
+  if(!d.name||!d.ward||!d.dt)return;
+  if(editId){Object.assign(L.find(x=>x.id===editId),d);toast('수정했습니다')}
+  else{L.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...d});toast('추가했습니다')}
+  save();const ward=d.ward;resetForm();$('ward').value=ward;$('name').focus();
+};
+$('cancel').onclick=resetForm;
+$('list').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.e){const x=L.find(y=>y.id===b.dataset.e);editId=x.id;$('name').value=x.name;$('ward').value=x.ward;$('dt').value=x.dt.slice(0,10);$('save').textContent='수정 저장';$('cancel').hidden=false;render();scrollTo({top:0,behavior:'smooth'});return}
+  if(b.dataset.d){
+    if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='정말?';setTimeout(()=>{b.classList.remove('sure');b.textContent='삭제'},3000);return}
+    L=L.filter(x=>x.id!==b.dataset.d);if(editId===b.dataset.d)resetForm();save();render();toast('삭제했습니다')}
+};
+$('bk').onclick=()=>{
+  const name=`면담일정_백업_${dstr(new Date())}.json`,blob=new Blob([JSON.stringify(L)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:name}).catch(()=>{});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+};
+$('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!Array.isArray(d)||!d.every(x=>x.id&&x.name&&x.dt))throw 0;L=d;save();resetForm();toast('복원했습니다')}catch(_){toast('백업 파일 형식이 아닙니다')}e.target.value=''};
+$('dt').value=todayS();
+render();
+setInterval(render,60000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
